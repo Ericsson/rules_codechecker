@@ -40,7 +40,14 @@ def _subject_impl(ctx):
     tc_info = ctx.attr.toolchain[platform_common.ToolchainInfo]
     info = tc_info.codecheckerinfo
 
-    basenames = sorted([f.basename for f in info.runfiles.to_list()])
+    # runfiles is a list: a FilesToRunProvider (CodeChecker launcher) and a depset.
+    files = []
+    for entry in info.runfiles:
+        if type(entry) == "depset":
+            files += entry.to_list()
+        else:
+            files.append(entry.executable)
+    basenames = sorted([f.basename for f in files])
 
     return [_RunfilesInfo(basenames = basenames)]
 

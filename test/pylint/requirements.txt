@@ -1,5 +1,5 @@
 # Pylint and its dependency closure, fetched by the pip extension.
-# Regenerate with: pip-compile --output-file=requirements.txt <(echo pylint)
+# Regenerate with: bazel run //test/pylint:requirements.update
 astroid==4.0.4
 dill==0.4.1
 isort==9.0.1

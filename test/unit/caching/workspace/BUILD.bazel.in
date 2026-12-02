@@ -1,0 +1,44 @@
+# This file is named BUILD.bazel.in instead of BUILD.bazel on purpose.
+# A BUILD.bazel here would turn this directory into a nested workspace
+# Breaking compatibility with Bazel 9+
+
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("@rules_codechecker//:defs.bzl", "codechecker_test")
+
+cc_library(
+    name = "linking",
+    hdrs = ["linking.h"],
+)
+
+cc_library(
+    name = "secondary",
+    srcs = ["secondary.cc"],
+    deps = ["linking"],
+)
+
+cc_binary(
+    name = "primary",
+    srcs = ["primary.cc"],
+    deps = [
+        "linking",
+        "secondary",
+    ],
+)
+
+codechecker_test(
+    name = "codechecker_caching",
+    targets = ["primary"],
+)
+
+codechecker_test(
+    name = "per_file_caching",
+    per_file = True,
+    targets = ["primary"],
+)
+
+codechecker_test(
+    name = "per_file_caching_ctu",
+    analyze = ["--ctu"],
+    per_file = True,
+    targets = ["primary"],
+)

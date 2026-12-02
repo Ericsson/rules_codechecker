@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+load("@rules_python//python:py_binary.bzl", "py_binary")
 load(
     "//test/unit/caching:caching_test.bzl",
     "caching_test",
@@ -21,7 +22,19 @@ load(
 # analysis re-runs after the files have been modified. As such, these files emit no
 # warnings.
 
-exports_files(["caching_check.py"])
+# The workspace under test lives in ./workspace. Its build file is named
+# BUILD.bazel.in, so it is not a nested package of this repository (that would
+# need --deleted_packages). The test runner renames it to BUILD.bazel after
+# copying the workspace into a scratch directory.
+
+py_binary(
+    name = "caching_runner",
+    testonly = True,
+    srcs = ["caching_runner.py"],
+    main = "caching_runner.py",
+    visibility = ["//visibility:private"],
+    deps = ["//test/unit:integration_test_common"],
+)
 
 # Bazel-native caching tests (bazel inside bazel)
 caching_test(

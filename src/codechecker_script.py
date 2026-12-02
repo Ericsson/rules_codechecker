@@ -62,8 +62,9 @@ def parse_args(argv=None):
     parser.add_argument("--severities", help="List of severities to fail on")
     args = parser.parse_args(argv)
 
-    # Tools are symlinks in the runfiles tree
-    args.codechecker = os.path.realpath(args.codechecker)
+    # CodeChecker is a py_console_script_binary, with all its
+    # files in the sandbox, so keep its path inside the sandbox.
+    args.codechecker = os.path.abspath(args.codechecker)
     if args.clang:
         args.clang = os.path.realpath(args.clang)
     if args.clang_tidy:
@@ -100,7 +101,8 @@ def prepare(codechecker_files):
 def analyze(args):
     """Run CodeChecker analyze command"""
     stage("CodeChecker analyze:")
-    env = build_env(args.env, args.log, args.clang, args.clang_tidy)
+    env = build_env(args.env, args.log, args.clang, args.clang_tidy,
+                    args.codechecker)
     output = execute(
         args.log,
         f"{args.codechecker} analyzers --details",

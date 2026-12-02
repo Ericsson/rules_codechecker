@@ -15,9 +15,8 @@ CodeCheckerInfo = provider(
 )
 
 def _codechecker_toolchain_impl(ctx):
-    runfiles = depset(
+    tool_files = depset(
         direct = [
-            ctx.executable.codechecker,
             ctx.executable.clangsa,
             ctx.executable.clang_tidy,
         ],
@@ -25,7 +24,7 @@ def _codechecker_toolchain_impl(ctx):
             # We also collect files necessary for these programs to run.
             # Those files should be declared with `data = [...]`
             # in the executable's target.
-            ctx.attr.codechecker[DefaultInfo].data_runfiles.files,
+            ctx.attr.codechecker[DefaultInfo].default_runfiles.files,
             ctx.attr.clangsa[DefaultInfo].data_runfiles.files,
             ctx.attr.clang_tidy[DefaultInfo].data_runfiles.files,
         ],
@@ -35,7 +34,13 @@ def _codechecker_toolchain_impl(ctx):
             codechecker = ctx.executable.codechecker,
             clang_tidy = ctx.executable.clang_tidy,
             clangsa = ctx.executable.clangsa,
-            runfiles = runfiles,
+            # CodeChecker is a (py_console_script_binary) launcher.
+            # It has a FilesToRunProvider which cannot be mixed with other
+            # runfiles in a depset. This is why we store it in a list instead.
+            runfiles = [
+                ctx.attr.codechecker[DefaultInfo].files_to_run,
+                tool_files,
+            ],
         ),
     )
     return [toolchain_info]
@@ -56,7 +61,7 @@ codechecker_toolchain = rule(
             cfg = "exec",
         ),
         "codechecker": attr.label(
-            default = "@default_codechecker_tools//:CodeChecker",
+            default = "//src/codechecker_pip:CodeChecker",
             doc = "Executable target for `CodeChecker`.",
             executable = True,
             cfg = "exec",

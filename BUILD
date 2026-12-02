@@ -28,11 +28,12 @@ toolchain_type(
 )
 
 # Tools found on PATH, provisioned by the default_codechecker_tools extension
+# CodeChecker is obtained through pip.
 codechecker_toolchain(
     name = "default_tools",
     clang_tidy = "@default_codechecker_tools//:clang_tidy",
     clangsa = "@default_codechecker_tools//:clang",
-    codechecker = "@default_codechecker_tools//:CodeChecker",
+    codechecker = "//src/codechecker_pip:CodeChecker",
 )
 
 toolchain(

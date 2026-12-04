@@ -12,9 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+load("@rules_python//python:pip.bzl", "compile_pip_requirements")
 load("@rules_python//python:py_test.bzl", "py_test")
 
 exports_files(["requirements.txt"])
+
+# Regenerate the lock file with:
+#   bazel run //test/pylint:requirements.update
+# Needs network access, hence "manual".
+compile_pip_requirements(
+    name = "requirements",
+    src = "requirements.in",
+    requirements_txt = "requirements.txt",
+    tags = ["manual"],
+)
 
 # The whole repository is checked from the workspace file.
 # Pylint comes from PyPI, see MODULE.bazel.

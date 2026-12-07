@@ -16,7 +16,6 @@
 Rulesets for running codechecker in a single Bazel job.
 """
 
-load("@default_codechecker_tools//:defs.bzl", "CODECHECKER_VERSION")
 load(
     "codechecker_config.bzl",
     "codechecker_config_internal",
@@ -356,11 +355,6 @@ def codechecker_test(
         codechecker_tags.append("codechecker")
 
     if per_file:
-        if "--ctu" in analyze:
-            major = int(CODECHECKER_VERSION.split(".")[0])
-            minor = int(CODECHECKER_VERSION.split(".")[1])
-            if major < 6 or (major == 6 and minor < 25):
-                fail("Running per_file with --ctu is not supported on CodeChecker versions older than 6.25.0")
         per_file_test(
             name = name,
             platform = platform,

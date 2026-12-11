@@ -17,7 +17,6 @@ Rulesets for running codechecker in a different Bazel action
 for each translation unit.
 """
 
-load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("codechecker_config.bzl", "get_config_file")
 load(
     "common.bzl",
@@ -44,7 +43,6 @@ def _run_code_checker(
         config_file,
         env_vars,
         compile_commands_json,
-        compilation_context,
         sources_and_headers):
     # Define Plist and log file names
     data_dir = ctx.attr.name + "/codechecker-files/data"
@@ -165,8 +163,6 @@ def _collect_all_sources_and_headers(ctx):
     # NOTE: we are only using this function for CTU
     all_files = []
     for target in ctx.attr.targets:
-        if not CcInfo in target:
-            continue
         if SourceFilesInfo in target:
             if (hasattr(target[SourceFilesInfo], "transitive_source_files") and
                 hasattr(target[SourceFilesInfo], "headers")):
@@ -220,13 +216,10 @@ def _per_file_impl(ctx):
         info = ctx.toolchains["//:toolchain_type"].codecheckerinfo
 
     for target in ctx.attr.targets:
-        if not CcInfo in target:
-            continue
         if SourceFilesInfo in target:
             if hasattr(target[SourceFilesInfo], "transitive_source_files"):
                 srcs = target[SourceFilesInfo].transitive_source_files.to_list()
                 all_files += srcs
-                compilation_context = target[CcInfo].compilation_context
                 for src in srcs:
                     if not check_valid_file_type(src):
                         continue
@@ -243,7 +236,6 @@ def _per_file_impl(ctx):
                         config_file,
                         env_vars,
                         compile_commands,
-                        compilation_context,
                         sources_and_headers,
                     )
                     all_files += outputs

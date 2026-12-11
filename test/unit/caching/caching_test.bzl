@@ -15,8 +15,9 @@
 """
 Macro for generating caching verification tests.
 
-Each caching_test() generates a py_test that:
-    1. Creates a self-contained workspace in TEST_TMPDIR.
+Each caching_test() generates a bazel_integration_test (from
+rules_bazel_integration_test) that runs caching_runner.py, which:
+    1. Copies the workspace under test.
     2. Builds a codechecker_test target to prime the cache.
     3. Modifies a source file.
     4. Rebuilds with --subcommands.
@@ -31,7 +32,12 @@ Example:
     )
 """
 
-load("@rules_python//python:py_test.bzl", "py_test")
+load("@bazel_binaries//:defs.bzl", "bazel_binaries")
+load(
+    "@rules_bazel_integration_test//bazel_integration_test:defs.bzl",
+    "bazel_integration_test",
+    "integration_test_utils",
+)
 
 def caching_test(
         name,
@@ -39,9 +45,8 @@ def caching_test(
         file_to_modify,
         expected_action_count,
         tags = [],
-        size = "large",
         **kwargs):
-    """Generate a py_test that verifies CodeChecker caching behavior.
+    """Generate an integration test that verifies CodeChecker caching behavior.
 
     Args:
         name: Test name.
@@ -49,23 +54,30 @@ def caching_test(
         file_to_modify: Source file to modify between builds.
         expected_action_count: Expected number of CodeChecker actions on rebuild.
         tags: Additional test tags.
-        size: Test size (default: large).
-        **kwargs: Forwarded to py_test.
+        **kwargs: Forwarded to bazel_integration_test.
     """
-    py_test(
+    bazel_integration_test(
         name = name,
-        srcs = ["//test/unit/caching:caching_check.py"],
-        main = "//test/unit/caching:caching_check.py",
-        args = [
-            "--target_name",
-            target_name,
-            "--file_to_modify",
-            file_to_modify,
-            "--expected_action_count",
-            str(expected_action_count),
-        ],
-        local = True,
-        tags = ["unit"] + tags,
-        size = size,
+        bazel_binaries = bazel_binaries,
+        bazel_version = bazel_binaries.versions.current,
+        env = {
+            "CACHING_EXPECTED_ACTION_COUNT": str(expected_action_count),
+            "CACHING_FILE_TO_MODIFY": file_to_modify,
+            "CACHING_TARGET_NAME": target_name,
+        },
+        tags = [
+            # The default tags contain "manual", which would exclude the
+            # tests from `bazel test //...`.
+            tag
+            for tag in integration_test_utils.DEFAULT_INTEGRATION_TEST_TAGS
+            if tag != "manual"
+        ] + [
+            "no-sandbox",
+            "unit",
+            "integration",
+        ] + tags,
+        test_runner = "//test/unit/caching:caching_runner",
+        workspace_files = integration_test_utils.glob_workspace_files("workspace"),
+        workspace_path = "workspace",
         **kwargs
     )

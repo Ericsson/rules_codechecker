@@ -1,4 +1,4 @@
-# Copyright 2023 Ericsson AB
+# Copyright 2026 Ericsson AB
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# per_file does not analyze targets which are wrapped by a rule
-# that does not provide CcInfo itself (e.g. linking or packaging rules).
-# The monolithic rule finds the sources through the aspect on "deps".
+# Both the monolithic and the per_file rules must analyze targets which are
+# wrapped by a rule that does not provide CcInfo itself (e.g. linking or
+# packaging rules). The sources are found through the aspect on "deps".
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("//:defs.bzl", "codechecker_test")

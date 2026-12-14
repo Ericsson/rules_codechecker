@@ -12,4 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+load("@rules_python//python:py_library.bzl", "py_library")
+
 exports_files(["grep_check.py"])
+
+# Helpers shared by the rules_bazel_integration_test test runners.
+py_library(
+    name = "integration_test_common",
+    testonly = True,
+    srcs = ["integration_test_common.py"],
+    imports = ["."],
+    visibility = [
+        "//test/foss:__subpackages__",
+        "//test/unit:__subpackages__",
+    ],
+)

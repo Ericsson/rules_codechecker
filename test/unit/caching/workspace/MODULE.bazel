@@ -1,0 +1,7 @@
+module(name = "caching_test_workspace")
+
+bazel_dep(name = "rules_cc", version = "0.2.3")
+bazel_dep(name = "rules_codechecker")
+
+# The local_path_override for rules_codechecker is appended by the test runner
+# (caching_runner.py), as the path to the repository is only known at runtime.

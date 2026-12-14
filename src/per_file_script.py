@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import subprocess
+from typing import List
 from dataclasses import dataclass
 from common import (
     check_results, fail, parse, setup_logging, build_env
@@ -42,11 +43,11 @@ class Config:  # pylint: disable=too-many-instance-attributes
     log_file: str
     skip_file: str
     metadata_file: str
-    analyzer_plist_paths: list
+    analyzer_plist_paths: List
     verbosity: str
     clang: str
     clang_tidy: str
-    env: list
+    env: List
 
 
 def parse_args(argv=None):
@@ -185,7 +186,7 @@ def _run_codechecker(cfg: Config) -> None:
     Runs CodeChecker analyze
     """
     absolute_path = _compile_commands_absolute_path(cfg)
-    codechecker_cmd: list[str] = (
+    codechecker_cmd: List[str] = (
         [cfg.codechecker_bin, "analyze"]
         + cfg.codechecker_args.split()
         + ["--output=" + cfg.data_dir]

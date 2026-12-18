@@ -192,6 +192,7 @@ clang_tidy_test(
         "test_pass",
         "test_fail",
     ],
+    werror = True,  # Fail on warning at build phase
 )
 
 # This simple clang -analyze test should pass
@@ -217,6 +218,7 @@ clang_analyze_test(
         "test_pass",
         "test_fail",
     ],
+    werror = True,  # Fail on warning at build phase
 )
 
 # This simple clang -analyze + CTU test should pass

@@ -40,6 +40,25 @@ CLANG_ANALYZE_WRAPPER_SCRIPT = """#!/usr/bin/env bash
 $@
 """
 
+# The test verifies the produced reports for findings
+# Note: report check will be appended to the test script
+CLANG_TEST_SCRIPT = """#!/usr/bin/env bash
+exit_code=0
+
+check_report() {
+    if [ ! -f "$1" ]; then
+        echo "missing report: $1"
+        exit_code=1
+    elif grep -q "$2" "$1"; then
+        echo "findings in $1:"
+        cat "$1"
+        exit_code=1
+    fi
+}
+
+# Reports:
+"""
+
 def _run_tidy(
         ctx,
         exe,
@@ -455,6 +474,11 @@ def _clang_test(ctx, tool):
     all_files = []
     all_headers_list = []
 
+    # Options: default, then local, then conditional
+    options = ctx.attr.default_options + ctx.attr.options
+    if ctx.attr.werror:
+        options = options + ctx.attr._werror_options
+
     # A source file can be reached through several of the analyzed targets.
     # When the arguments are identical the analysis is the same, so it is run once.
     # When they differ (e.g. the targets use different copts) each variant is kept,
@@ -481,7 +505,7 @@ def _clang_test(ctx, tool):
                         ctx,
                         ctx.attr.executable,
                         ctx.attr.config_file,
-                        ctx.attr.default_options + ctx.attr.options,
+                        options,
                         headers,
                         src,
                         arguments,
@@ -491,10 +515,21 @@ def _clang_test(ctx, tool):
                     all_headers_list.extend(headers.to_list())
 
     all_headers = depset(all_headers_list)
+
+    # Generate the list of report checks
+    report_checks = "\n"
+    for report in all_files:
+        report_checks += 'check_report "{}" "{}"\n'.format(
+            report.short_path,
+            ctx.attr._finding_pattern,
+        )
+    report_checks += "\nexit $exit_code\n"
+
+    # Append report checks to the test script
     ctx.actions.write(
         output = ctx.outputs.test_script,
         is_executable = True,
-        content = "true",
+        content = CLANG_TEST_SCRIPT + report_checks,
     )
     files = depset(
         direct = all_files,
@@ -524,7 +559,6 @@ clang_tidy_test = rule(
             default = [
                 "--quiet",
                 "--use-color",
-                "--warnings-as-errors=*",
                 # "--header-filter=.*",
                 # "--checks=bugprone-*,cppcoreguidelines-*,google-*,performance-*",
             ],
@@ -553,6 +587,17 @@ clang_tidy_test = rule(
             cfg = platforms_transition,
             doc = "List of compilable targets which should be checked.",
         ),
+        "werror": attr.bool(
+            default = False,
+            doc = "Let the analyzer fail on findings, instead of the test",
+        ),
+        "_finding_pattern": attr.string(
+            default = "DiagnosticName:",
+            doc = "Findings detection grep pattern",
+        ),
+        "_werror_options": attr.string_list(
+            default = ["--warnings-as-errors=*"],
+        ),
     } | version_specific_attributes(),
     outputs = {
         "test_script": "%{name}.test_script.sh",
@@ -575,14 +620,11 @@ clang_analyze_test = rule(
             default = [
                 "-fcolor-diagnostics",
                 "-Qunused-arguments",
-                "-Xanalyzer -analyzer-werror",
                 "-Xclang -analyzer-opt-analyze-headers",
                 "-Xclang -analyzer-config -Xclang expand-macros=true",
                 "-Xclang -analyzer-config -Xclang aggressive-binary-operation-simplification=true",
-                "-Xclang -analyzer-config -Xclang crosscheck-with-z3=true",
-                # "-Xclang -analyzer-config -Xclang experimental-enable-naive-ctu-analysis=true",
-                # "-Xclang -analyzer-config -Xclang ctu-dir=.../data/ctu-dir/${platform}",
-                # "-Xclang -analyzer-config -Xclang display-ctu-progress=true",
+                # FIXME: fatal error: error in backend: LLVM was not compiled with Z3 support, rebuild with -DLLVM_ENABLE_Z3_SOLVER=ON
+                # "-Xclang -analyzer-config -Xclang crosscheck-with-z3=true",
             ],
             doc = "List of default clang options",
         ),
@@ -607,6 +649,17 @@ clang_analyze_test = rule(
             ],
             cfg = platforms_transition,
             doc = "List of compilable targets which should be checked.",
+        ),
+        "werror": attr.bool(
+            default = False,
+            doc = "Let the analyzer fail on findings, instead of the test",
+        ),
+        "_finding_pattern": attr.string(
+            default = "<key>issue_hash_content_of_line_in_context</key>",
+            doc = "Findings detection grep pattern",
+        ),
+        "_werror_options": attr.string_list(
+            default = ["-Xanalyzer -analyzer-werror"],
         ),
     } | version_specific_attributes(),
     outputs = {

@@ -24,6 +24,7 @@ import re
 from common import (
     fail,
     parse,
+    check_metadata_failures,
     check_results,
     stage,
     execute,
@@ -122,6 +123,9 @@ def analyze(args):
     logging.info("Running CodeChecker analyze...")
     output = execute(args.log, command, env=env)
     logging.info("Output:\n\n%s\n", output)
+    check_metadata_failures(
+        os.path.join(args.output, "data", "metadata.json"), args.log
+    )
     if output.find("- Failed to analyze") != -1:
         logging.error("CodeChecker failed to analyze some files")
         fail(args.log, "Make sure that the target can be built first")

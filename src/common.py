@@ -235,3 +235,39 @@ def check_results(output_dir, log, severities):
         logging.info("No defects found by CodeChecker")
     else:
         fail(log, f"CodeChecker found defects:\n{conclusion}")
+
+
+def check_metadata_failures(metadata_path, log):
+    """
+    Fail the build if CodeChecker's metadata.json reports any failed analyses.
+
+    Args:
+        metadata_path (str): Path to metadata.json produced by CodeChecker.
+        log (str): Path to the log file.
+    """
+    if not os.path.isfile(metadata_path):
+        return
+    with open(metadata_path, encoding="utf-8") as handle:
+        metadata = json.load(handle)
+    if not metadata:
+        return
+
+    failures = []
+    for tool in metadata.get("tools", []):
+        for analyzer, data in tool.get("analyzers", {}).items():
+            stats = data.get("analyzer_statistics", {})
+            failed_count = stats.get("failed", 0)
+            failed_sources = stats.get("failed_sources", [])
+            if failed_count > 0 or failed_sources:
+                count = failed_count or len(failed_sources)
+                sources = ", ".join(failed_sources)
+                detail = f" ({sources})" if sources else ""
+                failures.append(f"  {analyzer}: {count} failed{detail}")
+
+    if failures:
+        summary = "\n".join(failures)
+        fail(
+            log,
+            f"CodeChecker failed to analyze some files:\n{summary}\n"
+            "Make sure that the target can be built first",
+        )

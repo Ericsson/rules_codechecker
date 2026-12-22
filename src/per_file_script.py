@@ -24,7 +24,12 @@ import subprocess
 from typing import List
 from dataclasses import dataclass
 from common import (
-    check_results, fail, parse, setup_logging, build_env
+    check_metadata_failures,
+    check_results,
+    fail,
+    parse,
+    setup_logging,
+    build_env,
 )
 
 
@@ -307,6 +312,9 @@ def main():
     if cfg.execution_mode == "Run":
         _create_compile_commands_json_with_absolute_paths(cfg)
         _run_codechecker(cfg)
+        check_metadata_failures(
+            os.path.join(cfg.data_dir, "metadata.json"), cfg.log_file
+        )
         _move_output_files(cfg)
     elif cfg.execution_mode == "Parse":
         with open(cfg.log_file, "a", encoding="utf-8"):

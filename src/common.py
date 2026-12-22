@@ -10,6 +10,7 @@ import subprocess
 import sys
 import os
 import json
+import plistlib
 
 
 def setup_logging(verbosity, codechecker_log):
@@ -235,3 +236,124 @@ def check_results(output_dir, log, severities):
         logging.info("No defects found by CodeChecker")
     else:
         fail(log, f"CodeChecker found defects:\n{conclusion}")
+
+
+def _has_critical_error_report(plist_data):
+    """Return True if a parsed plist contains a clang-diagnostic-error."""
+    for diag in plist_data.get("diagnostics") or []:
+        if isinstance(diag, dict):
+            if diag.get("check_name") == "clang-diagnostic-error":
+                return True
+    return False
+
+
+def _collect_reported_error_sources(output_dir):
+    """
+    Scan plist files in output_dir for clang-diagnostic-error reports.
+
+    Returns a tuple of (reported_paths, reported_basenames) for sources
+    that already have a CRITICAL error report on disk.
+    """
+    reported_paths = set()
+    reported_basenames = set()
+    if not output_dir or not os.path.isdir(output_dir):
+        return reported_paths, reported_basenames
+
+    for entry in os.listdir(output_dir):
+        if not entry.endswith(".plist"):
+            continue
+        plist_path = os.path.join(output_dir, entry)
+        if not os.path.isfile(plist_path):
+            continue
+        try:
+            with open(plist_path, "rb") as handle:
+                plist_data = plistlib.load(handle)
+        except (plistlib.InvalidFileException, OSError, ValueError):
+            continue
+        if not isinstance(plist_data, dict):
+            continue
+        if not _has_critical_error_report(plist_data):
+            continue
+
+        for file_path in plist_data.get("files") or []:
+            reported_paths.add(os.path.normpath(file_path))
+            if os.path.exists(file_path):
+                reported_paths.add(os.path.realpath(file_path))
+
+        # CodeChecker names plists "<source_basename>_<analyzer>_<hash>.plist".
+        # Recording the basename also covers compile errors reported in an
+        # included header where the main TU is not listed in plist["files"].
+        parts = entry.rsplit("_", 2)
+        if len(parts) == 3 and parts[0]:
+            reported_basenames.add(parts[0])
+
+    return reported_paths, reported_basenames
+
+
+def _is_source_reported(source, reported_paths, reported_basenames):
+    """Return True if source matches a collected error report."""
+    if os.path.normpath(source) in reported_paths:
+        return True
+    if os.path.exists(source) and os.path.realpath(source) in reported_paths:
+        return True
+    return os.path.basename(source) in reported_basenames
+
+
+def _format_analyzer_failure(
+    analyzer, stats, reported_paths, reported_basenames
+):
+    """Return a formatted failure line for an analyzer, or None."""
+    failed_count = stats.get("failed", 0)
+    failed_sources = stats.get("failed_sources", [])
+    unreported = [
+        src for src in failed_sources
+        if not _is_source_reported(src, reported_paths, reported_basenames)
+    ]
+    reported_count = len(failed_sources) - len(unreported)
+    remaining = max(len(unreported), failed_count - reported_count)
+    if remaining <= 0:
+        return None
+    sources = ", ".join(unreported)
+    detail = f" ({sources})" if sources else ""
+    return f"  {analyzer}: {remaining} failed{detail}"
+
+
+def check_metadata_failures(metadata_path, log):
+    """
+    Fail the build if CodeChecker's metadata.json reports any failed analyses
+    that did not produce a clang-diagnostic-error report in the output dir.
+
+    Args:
+        metadata_path (str): Path to metadata.json produced by CodeChecker.
+        log (str): Path to the log file.
+    """
+    if not os.path.isfile(metadata_path):
+        return
+    with open(metadata_path, encoding="utf-8") as handle:
+        metadata = json.load(handle)
+    if not metadata:
+        return
+
+    reported_paths, reported_basenames = _collect_reported_error_sources(
+        os.path.dirname(metadata_path)
+    )
+
+    failures = []
+    for tool in metadata.get("tools", []):
+        for analyzer, data in tool.get("analyzers", {}).items():
+            failure = _format_analyzer_failure(
+                analyzer,
+                data.get("analyzer_statistics", {}),
+                reported_paths,
+                reported_basenames,
+            )
+            if failure:
+                failures.append(failure)
+
+    if failures:
+        summary = "\n".join(failures)
+        fail(
+            log,
+            f"CodeChecker failed to analyze some files:\n{summary}\n"
+            "Make sure that the target can be built first",
+        )

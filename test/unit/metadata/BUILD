@@ -17,6 +17,10 @@ load(
     "cc_library",
 )
 load(
+    "@rules_python//python:py_test.bzl",
+    "py_test",
+)
+load(
     "//:defs.bzl",
     "codechecker_test",
 )
@@ -66,4 +70,13 @@ unit_test(
     files = [
         "test/unit/metadata/per_file_multiple_source/codechecker-files/data/metadata.json",
     ],
+)
+
+py_test(
+    name = "metadata_failures_test",
+    size = "small",
+    srcs = ["metadata_failures_check.py"],
+    main = "metadata_failures_check.py",
+    tags = ["unit"],
+    deps = ["//src:common"],
 )

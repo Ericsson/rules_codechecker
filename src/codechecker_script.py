@@ -108,8 +108,12 @@ def analyze(args):
     )
     logging.debug("Analyzers:\n\n%s", output)
 
+    # Without --analyzers CodeChecker also runs every other analyzer it finds
+    # on the PATH of the host. This default is the first option, so that
+    # --analyzers in the config file or in the analyze attribute overrides it.
     command = (
         f"{args.codechecker} analyze "
+        "--analyzers clangsa clang-tidy "
         f"--skip={args.skip} "
         f"{args.compile_commands} "
         f"--output={args.output}/data "

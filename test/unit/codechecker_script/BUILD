@@ -18,6 +18,7 @@ load(
 )
 load(
     "//:defs.bzl",
+    "codechecker_config",
     "codechecker_test",
 )
 load(
@@ -68,6 +69,65 @@ unit_test(
     ],
     data = [":monolithic_test"],
     files = "test/unit/codechecker_script/monolithic_test/codechecker.log",
+)
+
+# The monolithic rule runs the analyzers of the toolchain only
+unit_test(
+    name = "analyzers_pinned_test",
+    contains = [" analyze --analyzers clangsa clang-tidy "],
+    data = [":monolithic_test"],
+    files = "test/unit/codechecker_script/monolithic_test/codechecker.log",
+)
+
+# Analyzers installed on the host do not take part in the analysis.
+# Without the pinning this fails if the host has cppcheck in /bin.
+unit_test(
+    name = "no_host_analyzers_test",
+    contains = [
+        r"\"clangsa\": {",
+        r"\"clang-tidy\": {",
+    ],
+    data = [":monolithic_test"],
+    excludes = [
+        r"\"cppcheck\": {",
+        r"\"gcc\": {",
+        r"\"infer\": {",
+    ],
+    files = "test/unit/codechecker_script/monolithic_test/codechecker-files/data/metadata.json",
+)
+
+# The analyzers can be changed by the analyze attribute and by the config
+codechecker_test(
+    name = "analyzers_attribute",
+    size = "small",
+    analyze = ["--analyzers clangsa"],
+    targets = [":clean_lib"],
+)
+
+codechecker_config(
+    name = "clangsa_config",
+    analyze = ["--analyzers=clangsa"],
+)
+
+codechecker_test(
+    name = "analyzers_config",
+    size = "small",
+    config = ":clangsa_config",
+    targets = [":clean_lib"],
+)
+
+unit_test(
+    name = "analyzers_override_test",
+    contains = [r"\"clangsa\": {"],
+    data = [
+        ":analyzers_attribute",
+        ":analyzers_config",
+    ],
+    excludes = [r"\"clang-tidy\": {"],
+    files = [
+        "test/unit/codechecker_script/analyzers_attribute/codechecker-files/data/metadata.json",
+        "test/unit/codechecker_script/analyzers_config/codechecker-files/data/metadata.json",
+    ],
 )
 
 # The parse step exports the results as json

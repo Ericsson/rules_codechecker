@@ -109,6 +109,27 @@ load(
 
 -->
 
+### Analyzers
+
+`codechecker_test()` runs the Clang Static Analyzer (`clangsa`) and Clang-Tidy
+(`clang-tidy`) from the toolchain, with or without `per_file = True`. Other
+analyzers installed on the host, for example Cppcheck, are not used.
+
+To run a different set, list the analyzers in the `analyze` argument:
+
+```python
+codechecker_test(
+    name = "your_codechecker_rule_name",
+    analyze = [
+        "--analyzers clangsa",
+    ],
+    targets = [
+        "your_target",
+    ],
+)
+```
+
+
 ### Skipping files
 
 The `skip` argument accepts a list of patterns using the

@@ -68,6 +68,10 @@ _c_extensions = [
 
 _c_and_cpp_extensions = _c_extensions + _cpp_extensions
 
+def is_libcxx_include(path):
+    normalized = str(path).replace("\\", "/")
+    return "/include/c++/" in normalized or "/c++/" in normalized
+
 _cc_rules = [
     "cc_library",
     "cc_binary",
@@ -250,14 +254,6 @@ def get_compilation_database(target, ctx):
             compile_flags.append(flag)
     copts = ctx.rule.attr.copts if "copts" in dir(ctx.rule.attr) else []
     compile_flags += copts
-    builtin_includes = [
-        # Use -I to indicate that we want to keep the normal position in the system include chain.
-        # See https://github.com/grailbio/bazel-compilation-database/issues/36#issuecomment-531971361.
-        "-I " + str(d)
-        for d in cc_toolchain.built_in_include_directories
-    ]
-    compile_flags += builtin_includes
-
     srcs = get_sources(ctx)
 
     directory = "."
@@ -265,8 +261,15 @@ def get_compilation_database(target, ctx):
     for src in srcs:
         if src.extension not in _c_and_cpp_extensions:
             continue
+        builtin_includes = [
+            # Use -I to indicate that we want to keep the normal position in the system include chain.
+            # See https://github.com/grailbio/bazel-compilation-database/issues/36#issuecomment-531971361.
+            "-I " + str(d)
+            for d in cc_toolchain.built_in_include_directories
+            if src.extension != "c" or not is_libcxx_include(d)
+        ]
         compiler_info = _cc_compiler_info(ctx, src, feature_configuration, cc_toolchain)
-        flags = compiler_info.compiler_options + compile_flags
+        flags = compiler_info.compiler_options + compile_flags + builtin_includes
         compile_command = compiler_info.compiler + " " + \
                           " ".join(flags) + compiler_info.force_language_mode_option
         command = compile_command + " -c " + src.path

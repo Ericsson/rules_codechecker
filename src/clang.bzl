@@ -21,7 +21,7 @@ load("@bazel_tools//tools/cpp:toolchain_utils.bzl", "find_cpp_toolchain")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("common.bzl", "SOURCE_ATTR", "version_specific_attributes")
-load("compile_commands.bzl", "platforms_transition")
+load("compile_commands.bzl", "is_libcxx_include", "platforms_transition")
 
 CLANG_TIDY_WRAPPER_SCRIPT = """#!/usr/bin/env bash
 OUTPUT=$1
@@ -282,8 +282,11 @@ def _toolchain_flags(ctx, action_name = ACTION_NAMES.cpp_compile):
     # does not find the standard headers. The GCC ones are left out, clang
     # cannot parse their headers.
     for include in cc_toolchain.built_in_include_directories:
-        if "/gcc/" not in include:
-            flags = flags + ["-isystem", include]
+        if "/gcc/" in include:
+            continue
+        if action_name == ACTION_NAMES.c_compile and is_libcxx_include(include):
+            continue
+        flags = flags + ["-isystem", include]
 
     compiler = cc_common.get_tool_for_action(
         feature_configuration = feature_configuration,
